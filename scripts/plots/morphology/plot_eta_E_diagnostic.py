@@ -192,7 +192,7 @@ def main():
             continue
         ax.scatter(eta[sub][sel], te_n[sub][sel],
                    s=args.scatter_size, color=COMP_COLORS[k],
-                   label=COMP_NAMES[k])
+                   label=COMP_NAMES[k], rasterized=True)
     ax.axvline(0.7, color="black", ls="--", lw=1.0)
     ax.axhline(Ecut, color="black", ls="--", lw=1.0)
     ax.set_xlabel(r"$\eta = j_z / j_{\rm circ}(E)$", fontsize=16)
@@ -212,7 +212,7 @@ def main():
     #     rf"$M_\star$={Mstar_msun:.2e} $M_\odot$, $z$={z_str}",
     #     fontsize=16
     # )
-    plt.savefig(out_fig, dpi=150, bbox_inches="tight")
+    plt.savefig(out_fig, dpi=400, bbox_inches="tight")
     print(f"\n[plot_eta_E_diagnostic] saved {out_fig}")
     # plt.show()
     return 0

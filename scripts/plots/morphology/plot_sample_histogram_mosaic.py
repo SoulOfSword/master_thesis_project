@@ -4,6 +4,11 @@ For each snap in `cfg['mosaic_snaps']`, overlays stepped histograms of
 log10(M_star) for the three models. Reads the mordor_sample HDF5s
 produced by `scripts/data/build_mordor_sample.py`.
 
+Bins: --bin-step dex wide from the least massive galaxy of the panel (all
+models pooled; morphology.mass_bins), the same for all models and for
+--disc-only, and the same grid as plot_dt_mosaic.py where that one is not
+widened (z <= 3).
+
 Output: <fig_root>/morphology/sample_histogram_mosaic_redshift.pdf
 """
 
@@ -18,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "src"))
 
 from galaxy_sidm.io import load_config, load_flat
+from galaxy_sidm.morphology import mass_bins
 from galaxy_sidm.viz import panel_grid
 
 
@@ -26,7 +32,7 @@ def main():
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--config", type=Path, default=None)
-    p.add_argument("--n-bins", type=int, default=30)
+    p.add_argument("--bin-step", type=float, default=0.2, help="Bin width in dex")
     p.add_argument("--disc-only", action="store_true",
                    help="Keep only MORDOR discs (IsDisc == 1) and tag the "
                         "output PDF with _disc.")
@@ -57,6 +63,8 @@ def main():
     for j, snap in enumerate(snaps):
         ax = axes[j]
         z = snap_z.get(int(snap), float("nan"))
+        pooled = [np.log10(a["Mstar"][a["Mstar"] > 0]) for a in panel_data[snap].values()]
+        bins = mass_bins(np.concatenate(pooled), args.bin_step)
         for model in models:
             if model not in panel_data[snap]:
                 continue
@@ -67,15 +75,15 @@ def main():
             mstar = mstar[mstar > 0]
             if len(mstar) == 0:
                 continue
-            ax.hist(np.log10(mstar), bins=args.n_bins, histtype="step",
+            ax.hist(np.log10(mstar), bins=bins, histtype="step",
                     lw=2, color=model_colors[model],
-                    label=f"{model} (N={len(mstar)})")
+                    label=model)
         ax.set_xlabel(r"$\log_{10}(M_\star\;[M_\odot])$", fontsize=16)
         ax.set_title(f"$z = {z:g}$", fontsize=16)
         ax.tick_params(labelsize=13)
-        ax.legend(fontsize=12)
     for ax in left:
         ax.set_ylabel("N galaxies", fontsize=16)
+    axes[-1].legend(fontsize=12)
 
     disc_tag = "_disc" if args.disc_only else ""
     out_path = args.out or (fig_root / "morphology"

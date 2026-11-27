@@ -53,7 +53,7 @@ def _periodic_center(coords, center, box):
 
 
 def load_galaxy_gas(base_path, snap, subhalo_id, h=0.6774,
-                    orient_radius_ckpc=10.0):
+                    orient_radius_ckpc=10.0, radius_kpc=None):
     """Load gas + stars of one subhalo in physical units, centred.
 
     Args:
@@ -63,6 +63,9 @@ def load_galaxy_gas(base_path, snap, subhalo_id, h=0.6774,
         h: little-h.
         orient_radius_ckpc: radius (comoving kpc) within which the gas
             angular momentum is measured to define the disc plane.
+        radius_kpc: keep only the gas cells within this physical radius of
+            the centre (before the neutral fractions are computed); None: all.
+            Raises RuntimeError if none is left.
 
     Returns:
         GalaxyGas. mH_neutral_g is the total neutral-H (HI+H2) cell mass.
@@ -90,6 +93,12 @@ def load_galaxy_gas(base_path, snap, subhalo_id, h=0.6774,
 
     # --- gas: physical, centred ---
     dx = _periodic_center(np.asarray(g["Coordinates"], np.float64), pos0, box)
+    if radius_kpc is not None:
+        near = np.linalg.norm(dx, axis=1) * a / h < radius_kpc
+        if not near.any():
+            raise RuntimeError(f"subhalo {subhalo_id} snap {snap}: no gas cells within {radius_kpc:g} kpc")
+        g = {k: v[near] for k, v in g.items() if k != "count"}
+        dx = dx[near]
     xyz_g = (dx * a / h) * U.kpc
     vxyz_g = (np.asarray(g["Velocities"], np.float64) * np.sqrt(a)
               - vel0) * (U.km / U.s)

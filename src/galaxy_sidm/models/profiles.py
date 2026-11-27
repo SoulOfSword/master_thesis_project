@@ -274,6 +274,54 @@ def fit_nfw(r_mid, rho, r_fit_min=None, r_fit_max=None):
                 "chi2": np.nan, "success": False}
 
 
+def _einasto_log_density(log_r, log_rho_m2, log_r_m2, alpha):
+    """Einasto profile in log-log space for fitting: log10(rho) at log10(r / kpc), with rho_-2 and r_-2 the density
+    and radius where the logarithmic slope is -2."""
+    x = 10 ** (log_r - log_r_m2)
+    return log_rho_m2 - (2 / alpha) * (x ** alpha - 1) / np.log(10)
+
+
+def fit_einasto(r_mid, rho, r_fit_min=None, r_fit_max=None):
+    """Fit an Einasto profile, with free shape parameter alpha, to a measured density profile in log space.
+
+    Args:
+        r_mid: Bin centres in kpc, shape (n_bins,).
+        rho: Measured density in Msun/kpc^3, shape (n_bins,).
+        r_fit_min, r_fit_max: Fit range in kpc. If None, no limit. Empty bins are left out.
+
+    Returns:
+        Dict with keys rho_m2 (Msun/kpc^3) and r_m2 (kpc), the density and radius where the logarithmic slope is -2,
+        alpha, rho_fit (the model at r_mid), chi2 (reduced, in log space, as fit_nfw: Despali+2026 Eq. A), n_fit
+        (bins fitted) and success.
+    """
+    r_mid = np.asarray(r_mid, dtype=np.float64)
+    rho = np.asarray(rho, dtype=np.float64)
+    mask = rho > 0
+    if r_fit_min is not None:
+        mask &= r_mid >= r_fit_min
+    if r_fit_max is not None:
+        mask &= r_mid <= r_fit_max
+    failed = {"rho_m2": np.nan, "r_m2": np.nan, "alpha": np.nan, "rho_fit": np.full_like(rho, np.nan),
+              "chi2": np.nan, "n_fit": int(mask.sum()), "success": False}
+    if mask.sum() < 4:
+        return failed
+
+    log_r, log_rho = np.log10(r_mid[mask]), np.log10(rho[mask])
+    # initial guess: r_-2 at the geometric middle of the fitted range, alpha = 0.18
+    log_r0 = 0.5 * (log_r[0] + log_r[-1])
+    p0 = [np.interp(log_r0, log_r, log_rho), log_r0, 0.18]
+    try:
+        popt, _ = curve_fit(_einasto_log_density, log_r, log_rho, p0=p0,
+                            bounds=([-np.inf, log_r[0] - 2, 0.01], [np.inf, log_r[-1] + 2, 2.0]), maxfev=20000)
+    except (RuntimeError, ValueError):
+        return failed
+    model = _einasto_log_density(log_r, *popt)
+    chi2 = np.sum((model - log_rho) ** 2 / np.abs(log_rho)) / (len(log_r) - 3)
+    return {"rho_m2": 10 ** popt[0], "r_m2": 10 ** popt[1], "alpha": popt[2],
+            "rho_fit": 10 ** _einasto_log_density(np.log10(r_mid), *popt), "chi2": chi2, "n_fit": int(mask.sum()),
+            "success": True}
+
+
 def _cored_nfw_log_density(log_r, log_rho_s, log_r_s, log_r_core):
     """Cored NFW profile in log-log space for fitting."""
     r = 10**log_r

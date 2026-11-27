@@ -23,6 +23,23 @@ def component_fractions(df):
     }, index=df.index)
 
 
+def mass_bins(log_m, step, n_target=None):
+    """Bin edges in log M_star, `step` dex wide from the smallest log_m; the last edge lies above the largest log_m.
+
+    With n_target: when that grid holds fewer than n_target values per bin on average, fewer equal bins between the
+    smallest and largest log_m instead (at least 2, about n_target values each).
+    """
+    log_m = np.asarray(log_m)
+    lo, hi = log_m.min(), log_m.max()
+    fixed = lo + step * np.arange(int((hi - lo) // step) + 2)
+    if n_target is None:
+        return fixed
+    n_bins = len(log_m) // n_target
+    if n_bins >= len(fixed) - 1:
+        return fixed
+    return np.linspace(lo, np.nextafter(hi, np.inf), max(2, n_bins) + 1)
+
+
 def disc_fraction_binned(log_m, is_disc, bins, n_min=5,
                          confidence_level=0.683):
     """Binned disc fraction with Wilson 1-sigma (68.3%) errorbars.

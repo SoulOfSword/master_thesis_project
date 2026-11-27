@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "src"))
 
 from galaxy_sidm.io import load_config, load_flat
-from galaxy_sidm.morphology import disc_fraction_binned
+from galaxy_sidm.morphology import disc_fraction_binned, mass_bins
 from galaxy_sidm.viz import panel_grid
 
 
@@ -136,15 +136,7 @@ def main():
             ax.set_xlabel(r"$\log_{10}(M_\star\;[M_\odot])$")
             ax.set_title(f"$z = {z:g}$")
             continue
-        pooled = np.concatenate(all_log_m) 
-        # when a panel is too sparse to fill that grid (~n_target per model per bin) use fewer, wider uniform bins.
-        fixed = np.arange(pooled.min(),
-                          pooled.max() + args.bin_step, args.bin_step)
-        n_count = len(pooled) // (len(all_log_m) * args.n_target) # len(all_log_m) is number of models with data in this panel, so n_count is the number of bins we would get if we used the fixed bin step and aimed for n_target per model per bin
-        if n_count >= len(fixed) - 1:
-            bins = fixed
-        else:
-            bins = np.linspace(pooled.min(), pooled.max(), max(2, n_count) + 1)
+        bins = mass_bins(np.concatenate(all_log_m), args.bin_step, args.n_target * len(all_log_m))
 
         for model in models:
             if model not in panel_data[snap]:
